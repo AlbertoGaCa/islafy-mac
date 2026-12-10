@@ -1,0 +1,5 @@
+.build/
+dist/
+ThirdParty/mediaremote-adapter/build/
+.DS_Store
+*.log
