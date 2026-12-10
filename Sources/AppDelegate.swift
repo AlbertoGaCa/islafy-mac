@@ -99,6 +99,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         open.target = self
         menu.addItem(open)
 
+        let visibility = NSMenuItem(
+            title: "Mostrar/Ocultar isla (\(GlobalHotKey.displayName))",
+            action: #selector(toggleIslandHidden),
+            keyEquivalent: ""
+        )
+        visibility.target = self
+        menu.addItem(visibility)
+
+        let center = NSMenuItem(
+            title: "Centrar isla",
+            action: #selector(centerIsland),
+            keyEquivalent: ""
+        )
+        center.target = self
+        menu.addItem(center)
+
         menu.addItem(.separator())
 
         loginItem = NSMenuItem(
@@ -155,6 +171,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openIsland() {
         controller.open()
+    }
+
+    @objc private func toggleIslandHidden() {
+        controller.toggleHidden()
+    }
+
+    @objc private func centerIsland() {
+        controller.centerIsland()
     }
 
     @objc private func toggleLoginItem() {
@@ -221,6 +245,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             controller.displayToast("Me gusta actualizado")
         case "snapshot":
             controller.debugSnapshot(to: path)
+        case "togglehidden":
+            controller.debugToggleHidden()
+        case "center":
+            controller.debugCenter()
         case "quit":
             NSApp.terminate(nil)
         default:

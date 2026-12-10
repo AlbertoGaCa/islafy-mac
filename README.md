@@ -23,6 +23,8 @@ repinta cuando algo cambia.
 - **Ahora suena**: título, artista, álbum, carátula y estado desde la sesión de medios
   de macOS (Spotify, Música, navegadores, VLC… cualquier app que publique una sesión).
 - **Controles**: play/pausa, anterior y siguiente.
+- **Movible**: arrastra el fondo de la isla a cualquier posición y la recuerda al abrir.
+  `⌃⌥I` la muestra u oculta, y **Centrar isla** está en el menú de la barra.
 - **Ecualizador animado**: tres barras verdes mientras suena; icono de pausa cuando no.
 - **Me gusta**: guarda o quita la canción actual de Tu biblioteca con el atajo nativo de
   Spotify (`⌥⇧B`).
@@ -31,7 +33,8 @@ repinta cuando algo cambia.
 - **Letras en la isla**: búsqueda en [LRCLIB](https://lrclib.net), líneas sincronizadas y
   la línea actual resaltada. Sin cuenta y sin API key.
 - **Sin robar el foco**: panel no activante, invisible en el Dock y en ⌘Tab.
-- **Menú de barra**: abrir, iniciar al iniciar sesión, permisos y salir. Una sola instancia.
+- **Menú de barra**: abrir, mostrar/ocultar, centrar, iniciar al iniciar sesión, permisos
+  y salir. Una sola instancia.
 - **Nativo y ligero**: un proceso de UI, sin runtime adicional. En reposo no consume CPU
   medible y el ecualizador solo repinta la isla a 12.5 fps.
 
@@ -99,11 +102,13 @@ está en `~/Library/Logs/Islafy/islafy.log`.
 
 1. Abre Islafy.
 2. Pasa el cursor por la píldora para expandirla. Haz clic en el fondo para fijarla.
-3. Pulsa **Letras** para ver la letra dentro de la isla.
-4. Pulsa el **corazón** para guardar o quitar la canción actual.
-5. Pulsa la **portada** para abrir Spotify con sus letras.
-6. Arrastra el deslizador para cambiar el volumen de Spotify.
-7. Clic derecho en el icono de la barra para el menú.
+3. Arrastra el fondo de la píldora para moverla. La posición se guarda y se restaura al
+   abrir. También puedes usar **Centrar isla** en el menú o `⌃⌥I` para ocultarla/mostrarla.
+4. Pulsa **Letras** para ver la letra dentro de la isla.
+5. Pulsa el **corazón** para guardar o quitar la canción actual.
+6. Pulsa la **portada** para abrir Spotify con sus letras.
+7. Arrastra el deslizador para cambiar el volumen de Spotify.
+8. Clic derecho en el icono de la barra para el menú.
 
 ## Compilar
 
@@ -151,6 +156,8 @@ una vez por canción.
 - **Me gusta**: activa Spotify y envía `⌥⇧B` con `CGEvent`.
 - **Letras de Spotify**: UI Automation busca el botón de letras en el árbol de
   accesibilidad de Spotify y lo pulsa si está apagado.
+- **Posición**: al arrastrar el fondo se guarda un offset en `UserDefaults` y se restaura
+  al abrir; el atajo global `⌃⌥I` usa Carbon y no necesita permisos.
 - **Notificaciones**: toasts debajo de la isla, con la misma duración que el original.
 
 ## Rendimiento
@@ -214,6 +221,8 @@ animations and lyrics, rebuilt with Swift + AppKit.
 - Play/pause, previous/next, animated equalizer, Spotify like (`⌥⇧B`), per-app Spotify
   volume, and click-the-cover to open Spotify with its lyrics panel.
 - Synced lyrics inside the island via LRCLIB, no account or API key.
+- Draggable island with remembered position; `⌃⌥I` shows/hides it and the menu can
+  center it.
 - Non-activating floating panel, menu bar item, launch at login, single instance.
 - Native drawing with Core Graphics; no WebView, no Electron.
 

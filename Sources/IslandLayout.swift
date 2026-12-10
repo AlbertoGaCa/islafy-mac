@@ -36,6 +36,7 @@ struct IslandLayout {
     let volume: CGRect
     let lyricsButton: CGRect
     let back: CGRect
+    let grip: CGRect
 
     init(anim: CGFloat, lyricsOpen: Bool) {
         let t = islandEaseOut(anim)
@@ -67,6 +68,7 @@ struct IslandLayout {
         volume = CGRect(x: 186, y: controlsY + 10, width: 94, height: 12)
         lyricsButton = CGRect(x: card.maxX - 102, y: controlsY, width: 84, height: 30)
         back = CGRect(x: card.maxX - 42, y: 14, width: 26, height: 26)
+        grip = CGRect(x: card.midX - 18, y: card.minY + 5, width: 36, height: 4)
     }
 
 }

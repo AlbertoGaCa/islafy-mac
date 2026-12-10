@@ -41,9 +41,18 @@ final class IslandController {
     private let demo: Bool
     private var demoStarted = Date()
     private var started = false
+    private var offset: CGPoint
+    private var dragStartMouse: CGPoint?
+    private var dragStartCardCenter: CGPoint = .zero
+    private var dragStartCardTop: CGFloat = 0
+    private var dragMoved = false
+    private var islandDragging = false
+    private var hidden = false
+    private var hotKey: GlobalHotKey?
 
     init(demo: Bool = false) {
         self.demo = demo
+        self.offset = AppSettings.shared.islandOffset
         let initial = NSRect(
             x: 0,
             y: 0,
@@ -95,6 +104,10 @@ final class IslandController {
         guard !started else { return }
         started = true
 
+        hotKey = GlobalHotKey.islandVisibility { [weak self] in
+            self?.toggleHidden()
+        }
+
         if demo {
             setupDemo()
         } else {
@@ -121,10 +134,16 @@ final class IslandController {
         hoverWork?.cancel()
         leaveWork?.cancel()
         toastWork?.cancel()
+        dragStartMouse = nil
+        islandDragging = false
+        hotKey = nil
         media.stop()
     }
 
     func open() {
+        if hidden {
+            setHidden(false)
+        }
         pinned = true
         target = 1
         if lyricsOpen {
@@ -132,6 +151,47 @@ final class IslandController {
         }
         syncBarsTimer()
         startAnimation()
+    }
+
+    func toggleHidden() {
+        setHidden(!hidden)
+    }
+
+    func centerIsland() {
+        offset = .zero
+        AppSettings.shared.islandOffset = .zero
+        updateView()
+        showToast("Isla centrada")
+    }
+
+    private func setHidden(_ value: Bool) {
+        guard hidden != value else { return }
+        hidden = value
+
+        if hidden {
+            frameTimer?.invalidate()
+            frameTimer = nil
+            barsTimer?.invalidate()
+            barsTimer = nil
+            stopLyricsTimer()
+            dragStartMouse = nil
+            dragMoved = false
+            islandDragging = false
+            panel.orderOut(nil)
+        } else {
+            updateView()
+            panel.orderFrontRegardless()
+            if anim != target {
+                startAnimation()
+            } else {
+                syncBarsTimer()
+            }
+            if lyricsOpen {
+                startLyricsTimer()
+            }
+        }
+
+        Log.info("island hidden=\(hidden)")
     }
 
     func reposition() {
@@ -178,6 +238,14 @@ final class IslandController {
         lyricsOpen = false
         stopLyricsTimer()
         updateView()
+    }
+
+    func debugToggleHidden() {
+        toggleHidden()
+    }
+
+    func debugCenter() {
+        centerIsland()
     }
 
     func debugSnapshot(to path: String) {
@@ -283,7 +351,7 @@ final class IslandController {
     // MARK: - Animation
 
     private func startAnimation() {
-        guard frameTimer == nil else { return }
+        guard frameTimer == nil, !hidden else { return }
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             self?.tickFrame()
         }
@@ -293,6 +361,11 @@ final class IslandController {
     }
 
     private func tickFrame() {
+        guard !hidden else {
+            frameTimer?.invalidate()
+            frameTimer = nil
+            return
+        }
         let diff = target - anim
         if abs(diff) < 0.004 {
             anim = target
@@ -320,7 +393,7 @@ final class IslandController {
     // MARK: - Bars
 
     private func syncBarsTimer() {
-        let shouldRun = track.playing && target == 0 && !expanded()
+        let shouldRun = !hidden && track.playing && target == 0 && !expanded()
         if shouldRun && barsTimer == nil {
             let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
                 self?.tickBars()
@@ -335,7 +408,7 @@ final class IslandController {
     }
 
     private func tickBars() {
-        if !track.playing || target != 0 || expanded() {
+        if hidden || !track.playing || target != 0 || expanded() {
             syncBarsTimer()
             return
         }
@@ -363,6 +436,7 @@ final class IslandController {
     // MARK: - Hover
 
     func pointerMoved(inside: Bool) {
+        guard dragStartMouse == nil else { return }
         if inside {
             if !hover {
                 hover = true
@@ -382,9 +456,10 @@ final class IslandController {
 
     private func scheduleHoverExpansion() {
         hoverWork?.cancel()
-        guard !pinned, target < 1 else { return }
+        guard !pinned, target < 1, dragStartMouse == nil else { return }
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.hover, !self.pinned, self.target < 1 else { return }
+            guard let self, self.hover, !self.pinned, self.target < 1,
+                  self.dragStartMouse == nil else { return }
             self.target = 1
             self.refreshVolumeIfNeeded()
             if self.lyricsOpen {
@@ -399,9 +474,10 @@ final class IslandController {
 
     private func scheduleCollapse() {
         leaveWork?.cancel()
-        guard !pinned, !volumeDrag else { return }
+        guard !pinned, !volumeDrag, dragStartMouse == nil else { return }
         let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.hover, !self.pinned, !self.volumeDrag else { return }
+            guard let self, !self.hover, !self.pinned, !self.volumeDrag,
+                  self.dragStartMouse == nil else { return }
             if self.pointerIsInsideCard() {
                 self.hover = true
                 return
@@ -480,20 +556,81 @@ final class IslandController {
             stopLyricsTimer()
             updateView()
         case .background:
-            pinned.toggle()
-            target = pinned ? 1 : 0
-            syncBarsTimer()
-            startAnimation()
-            updateView()
+            beginIslandDrag()
         }
     }
 
+    private func beginIslandDrag() {
+        dragStartMouse = NSEvent.mouseLocation
+        dragStartCardCenter = CGPoint(x: panel.frame.midX, y: 0)
+        dragStartCardTop = panel.frame.maxY - topInset()
+        dragMoved = false
+        islandDragging = false
+        hoverWork?.cancel()
+        leaveWork?.cancel()
+    }
+
     func islandMouseDragged(at point: CGPoint) {
-        guard volumeDrag else { return }
-        setVolume(at: point)
+        if volumeDrag {
+            setVolume(at: point)
+            return
+        }
+
+        guard let startMouse = dragStartMouse else { return }
+        let current = NSEvent.mouseLocation
+        let dx = current.x - startMouse.x
+        let dy = current.y - startMouse.y
+
+        if !dragMoved && (abs(dx) > 4 || abs(dy) > 4) {
+            dragMoved = true
+            islandDragging = true
+            hoverWork?.cancel()
+            leaveWork?.cancel()
+            NSCursor.closedHand.set()
+        }
+        guard dragMoved else { return }
+
+        guard let screen = NSScreen.screens.first ?? NSScreen.main else { return }
+        let layout = IslandLayout(anim: anim, lyricsOpen: lyricsOpen)
+        let top = topInset(screen)
+        let targetCenterX = dragStartCardCenter.x + dx
+        let targetTop = dragStartCardTop + dy
+        let minCenterX = screen.frame.minX + layout.card.width / 2
+        let maxCenterX = screen.frame.maxX - layout.card.width / 2
+        let minTop = screen.frame.minY + layout.card.height
+        let safeTop = screen.safeAreaInsets.top
+        let maxTop = safeTop > 0 ? screen.frame.maxY - safeTop - 4 : screen.frame.maxY
+        let centerX = min(max(targetCenterX, minCenterX), max(minCenterX, maxCenterX))
+        let topY = min(max(targetTop, minTop), max(minTop, maxTop))
+
+        offset = CGPoint(
+            x: centerX - screen.frame.midX,
+            y: (screen.frame.maxY - topY) - top
+        )
+        updateWindowFrame(force: true)
     }
 
     func islandMouseUp(at point: CGPoint) {
+        if dragStartMouse != nil {
+            let didDrag = dragMoved
+            dragStartMouse = nil
+            dragMoved = false
+            islandDragging = false
+
+            if didDrag {
+                AppSettings.shared.islandOffset = offset
+                updateView()
+                NSCursor.arrow.set()
+            } else {
+                pinned.toggle()
+                target = pinned ? 1 : 0
+                syncBarsTimer()
+                startAnimation()
+                updateView()
+            }
+            return
+        }
+
         guard volumeDrag else { return }
         volumeDrag = false
         updateView()
@@ -556,6 +693,8 @@ final class IslandController {
         view.toast = toast
         view.cardTopInset = topInset()
 
+        guard !hidden else { return }
+
         let frame = desiredFrame()
         if frame != lastWindowFrame {
             lastWindowFrame = frame
@@ -585,12 +724,38 @@ final class IslandController {
         let width = layout.card.width + IslandMetrics.sidePadding * 2
         let height = top + layout.card.height + IslandMetrics.bottomPadding +
             (toastVisible ? IslandMetrics.toastExtra : 0)
-        return NSRect(
-            x: screen.frame.midX - width / 2,
-            y: screen.frame.maxY - height,
+
+        var frame = NSRect(
+            x: screen.frame.midX - width / 2 + offset.x,
+            y: screen.frame.maxY - height - offset.y,
             width: width,
             height: height
         )
+
+        // Keep the card fully on screen, even while it expands or after a
+        // display change. The saved offset is not modified here.
+        let cardMinX = frame.minX + (width - layout.card.width) / 2
+        let cardMaxX = cardMinX + layout.card.width
+        let cardTop = frame.maxY - top
+        let cardBottom = cardTop - layout.card.height
+
+        if cardMinX < screen.frame.minX {
+            frame.origin.x += screen.frame.minX - cardMinX
+        } else if cardMaxX > screen.frame.maxX {
+            frame.origin.x -= cardMaxX - screen.frame.maxX
+        }
+
+        if cardBottom < screen.frame.minY {
+            frame.origin.y += screen.frame.minY - cardBottom
+        } else {
+            let safeTop = screen.safeAreaInsets.top
+            let maxTop = safeTop > 0 ? screen.frame.maxY - safeTop - 4 : screen.frame.maxY
+            if cardTop > maxTop {
+                frame.origin.y -= cardTop - maxTop
+            }
+        }
+
+        return frame
     }
 
     private func topInset(_ screen: NSScreen? = nil) -> CGFloat {

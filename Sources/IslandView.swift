@@ -259,6 +259,7 @@ final class IslandView: NSView {
 
     private func drawExpanded(_ layout: IslandLayout) {
         drawCover(layout.cover, radius: 16)
+        fillRounded(layout.grip, radius: 2, color: Theme.color(0xFFFFFF, 0.18))
 
         let textX = layout.cover.maxX + 14
         let textWidth = max(40, layout.card.maxX - textX - 18)

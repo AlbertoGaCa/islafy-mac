@@ -6,6 +6,23 @@ final class AppSettings {
 
     private let launchAgentLabel = BuildInfo.bundleIdentifier
     private let fileManager = FileManager.default
+    private let defaults = UserDefaults.standard
+    private let islandOffsetXKey = "islandOffsetX"
+    private let islandOffsetYKey = "islandOffsetY"
+
+    /// Offset of the island from its default top-centre position, in screen points.
+    var islandOffset: CGPoint {
+        get {
+            CGPoint(
+                x: defaults.double(forKey: islandOffsetXKey),
+                y: defaults.double(forKey: islandOffsetYKey)
+            )
+        }
+        set {
+            defaults.set(Double(newValue.x), forKey: islandOffsetXKey)
+            defaults.set(Double(newValue.y), forKey: islandOffsetYKey)
+        }
+    }
 
     private var launchAgentURL: URL {
         fileManager.homeDirectoryForCurrentUser
