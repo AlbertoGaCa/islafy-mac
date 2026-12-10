@@ -4,6 +4,9 @@ Port nativo para macOS de [Islafy](https://github.com/AlbertoGaCa/islafy), la Dy
 Island para Spotify. Misma isla, mismos controles, mismas animaciones y mismas letras,
 pero construida con Swift + AppKit y pensada para sentirse como una app de Mac.
 
+**Repositorio:** [github.com/AlbertoGaCa/islafy-mac](https://github.com/AlbertoGaCa/islafy-mac) ·
+**Original (Windows):** [github.com/AlbertoGaCa/islafy](https://github.com/AlbertoGaCa/islafy)
+
 [![Islafy colapsada](docs/collapsed.png)](docs/collapsed.png)
 
 | Expandida | Letras |
